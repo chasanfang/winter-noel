@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#07121d">
+<link rel="icon" href="data:,">
+<title>冬夜来信</title>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;text-align:center;color:#f5e0b9;background:radial-gradient(ellipse at 50% 25%,#103f43,#071926 45%,#030911);font:16px/1.65 system-ui}
+section{padding:24px;max-width:360px}
+strong{font-size:42px;font-weight:400;text-shadow:0 0 25px #ffce77}
+h1{letter-spacing:.18em;font:normal 26px 'Songti SC',serif}
+p{color:#ccccbf}
+progress{accent-color:#ffdb8d;width:min(68vw,260px);height:5px}
+</style>
+</head>
+<body><section><strong>✦</strong><h1>冬夜来信</h1>
+<p id="message" aria-live="polite">请扫描专属二维码，在浏览器中打开。</p><progress hidden id="progress"></progress></section>
+<script type="module">
+const message=document.getElementById('message'),progress=document.getElementById('progress')
+const token=location.hash.slice(1)
+if(/^[a-zA-Z0-9_-]{43}$/.test(token)){
+  try {
+    message.textContent='正在点亮冬夜…'
+    progress.hidden=false
+    const raw=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+    const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt'])
+    const response=await fetch('./winter.bin',{referrerPolicy:'no-referrer',credentials:'omit'})
+    if(!response.ok)throw new Error()
+    const encrypted=new Uint8Array(await response.arrayBuffer())
+    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.slice(0,12)},key,encrypted.slice(12))
+    const text=new TextDecoder().decode(bytes)
+    document.open()
+    document.write(text)
+    document.close()
+  } catch {
+    message.textContent='未能打开。请确认网络连接，并重新扫描完整的专属二维码。'
+    progress.hidden=true
+  }
+}
+</script></body></html>
