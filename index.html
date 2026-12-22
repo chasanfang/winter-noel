@@ -28,9 +28,26 @@ if(/^[a-zA-Z0-9_-]{43}$/.test(token)){
     progress.hidden=false
     const raw=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
     const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt'])
-    const response=await fetch('./winter.bin',{referrerPolicy:'no-referrer',credentials:'omit'})
+    const response=await fetch('./winter.bin?v=3',{referrerPolicy:'no-referrer',credentials:'omit'})
     if(!response.ok)throw new Error()
-    const encrypted=new Uint8Array(await response.arrayBuffer())
+    
+    const length=Number(response.headers.get('Content-Length'))
+    let encrypted
+    if(length>0 && length<32*1024*1024 && response.body && !response.headers.get('Content-Encoding')){
+      const stream=response.body.getReader()
+      encrypted=new Uint8Array(length)
+      let offset=0
+      while(true){
+        const {done,value}=await stream.read()
+        if(done)break
+        encrypted.set(value,offset)
+        offset+=value.length
+        progress.value=offset/length
+        message.textContent='正在点亮冬夜 · '+Math.floor(100*offset/length)+'%'
+      }
+      if(offset!==length)throw new Error()
+    }else encrypted=new Uint8Array(await response.arrayBuffer())
+    message.textContent='正在打开你的冬夜…'
     const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.slice(0,12)},key,encrypted.slice(12))
     const text=new TextDecoder().decode(bytes)
     document.open()
